@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+
+import '../models/expense.dart';
+import '../utils/currency_format.dart';
+
+/// Shows the full list of recorded expenses, or an empty-state placeholder.
+class ExpenseHistory extends StatelessWidget {
+  const ExpenseHistory({super.key, required this.expenses});
+
+  final List<Expense> expenses;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text(
+              '최근 지출 내역',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+            ),
+            const Spacer(),
+            Text(
+              '${expenses.length}건',
+              style:
+                  const TextStyle(color: Color(0xFF858B98), fontSize: 12),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (expenses.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+                vertical: 28, horizontal: 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: const Column(
+              children: [
+                Icon(Icons.receipt_long_outlined,
+                    size: 32, color: Color(0xFFB5BAC5)),
+                SizedBox(height: 9),
+                Text(
+                  '아직 기록한 지출이 없어요.',
+                  style: TextStyle(
+                      color: Color(0xFF858B98), fontSize: 13),
+                ),
+              ],
+            ),
+          )
+        else
+          ...expenses.map((e) => ExpenseTile(expense: e)),
+      ],
+    );
+  }
+}
+
+/// A single row in the expense history list.
+class ExpenseTile extends StatelessWidget {
+  const ExpenseTile({super.key, required this.expense});
+
+  final Expense expense;
+
+  @override
+  Widget build(BuildContext context) {
+    final isWasted = expense.type == ExpenseType.wasted;
+    final color =
+        isWasted ? const Color(0xFFD64B50) : const Color(0xFF27866D);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: color.withValues(alpha: 0.10),
+            child: Icon(
+              isWasted ? Icons.gavel : Icons.check,
+              color: color,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  expense.memo.isEmpty
+                      ? (isWasted ? '낭비 지출' : '필수 지출')
+                      : expense.memo,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 13),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Text(
+                      isWasted ? '낭비 지출' : '필수 지출',
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _timeText(expense.spentAt),
+                      style: const TextStyle(
+                          color: Color(0xFF9A9EAA), fontSize: 10),
+                    ),
+                  ],
+                ),
+                if (isWasted && expense.pleaMemo.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    '변명: ${expense.pleaMemo}',
+                    style: const TextStyle(
+                        color: Color(0xFF858B98), fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '-${won(expense.amount)}',
+            style: const TextStyle(
+                fontWeight: FontWeight.w900, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _timeText(DateTime dateTime) {
+    final hour = dateTime.hour.toString().padLeft(2, '0');
+    final minute = dateTime.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+}

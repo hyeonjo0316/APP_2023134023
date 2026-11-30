@@ -91,7 +91,7 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
       }
     }
 
-    return '${buffer.toString()}원';
+    return '${buffer}원';
   }
 
   Widget _buildAmountField({

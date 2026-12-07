@@ -23,7 +23,7 @@ class BudgetSummaryRow extends StatelessWidget {
       children: [
         Expanded(
           child: _SummaryCard(
-            title: '한 달 총예산',
+            title: '고정 수입',
             amount: formatWon(totalBudget),
             icon: Icons.wallet_outlined,
             color: const Color(0xFF5267D8),

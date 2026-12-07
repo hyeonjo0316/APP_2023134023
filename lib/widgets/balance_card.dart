@@ -64,11 +64,20 @@ class BalanceCard extends StatelessWidget {
                 size: 20,
               ),
               const SizedBox(width: 8),
-              const Text(
-                '앞으로 쓸 수 있는 남은 돈',
-                style: TextStyle(color: Colors.white70, fontSize: 14),
+              const Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '앞으로 쓸 수 있는 남은 돈',
+                      maxLines: 1,
+                      style: TextStyle(color: Colors.white70, fontSize: 14),
+                    ),
+                  ),
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -79,20 +88,25 @@ class BalanceCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text(
-                  '예시 데이터',
+                  '이번 달 예산',
                   style: TextStyle(color: Colors.white, fontSize: 11),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 18),
-          Text(
-            formatWon(remainingMoney),
-            style: TextStyle(
-              color: balanceColor,
-              fontSize: 34,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -1.2,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatWon(remainingMoney),
+              maxLines: 1,
+              style: TextStyle(
+                color: balanceColor,
+                fontSize: 34,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -1.2,
+              ),
             ),
           ),
           const SizedBox(height: 10),

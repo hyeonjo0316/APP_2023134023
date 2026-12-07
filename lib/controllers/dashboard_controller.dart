@@ -5,13 +5,31 @@ import '../models/expense.dart';
 /// Manages budget metrics and in-memory expense records for the dashboard.
 class DashboardController extends ChangeNotifier {
   /// Creates a [DashboardController] with sample default budget values.
-  DashboardController({this.totalBudget = 1000000, this.savingsGoal = 300000});
+  DashboardController({
+    this._totalBudget = 1000000,
+    this._savingsGoal = 300000,
+  });
 
-  /// Monthly total budget in won (sample value for the current session).
-  final int totalBudget;
+  int _totalBudget;
+  int _savingsGoal;
 
-  /// Monthly savings goal in won excluded from spendable money.
-  final int savingsGoal;
+  /// Monthly total budget (fixed income) in won for the current session.
+  int get totalBudget => _totalBudget;
+
+  /// Monthly fixed expenses (previously savings goal) excluded from spendable
+  /// money in won.
+  int get savingsGoal => _savingsGoal;
+
+  /// Updates the session fixed income and fixed expense amounts and notifies
+  /// listeners.
+  void updateFixedBudget({
+    required int fixedIncome,
+    required int fixedExpense,
+  }) {
+    _totalBudget = fixedIncome;
+    _savingsGoal = fixedExpense;
+    notifyListeners();
+  }
 
   final List<Expense> _expenses = [];
 

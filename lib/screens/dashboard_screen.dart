@@ -50,9 +50,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('데이터 안내'),
         content: const Text(
-          '현재 화면은 예시 예산으로 시작합니다. '
-          '지출 내역과 잔액은 앱 실행 중 메모리에만 저장되며, '
-          '앱을 종료하면 초기화됩니다.',
+          '입력한 고정 수입·고정 지출과 지출 내역은 '
+          '앱 실행 중 메모리에만 저장되며, 앱을 종료하면 초기화됩니다.',
         ),
         actions: [
           TextButton(

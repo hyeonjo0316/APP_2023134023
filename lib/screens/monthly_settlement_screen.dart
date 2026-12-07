@@ -183,7 +183,7 @@ class _SettlementHeroCard extends StatelessWidget {
                   child: _HeroMetricItem(
                     icon: Icons.wallet_outlined,
                     iconColor: const Color(0xFF5267D8),
-                    label: '총 예산',
+                    label: '고정 수입',
                     value: formatWon(controller.totalBudget),
                   ),
                 ),
@@ -229,22 +229,29 @@ class _HeroMetricItem extends StatelessWidget {
           child: Icon(icon, color: iconColor, size: 17),
         ),
         const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(fontSize: 11, color: Color(0xFF777D8B)),
-            ),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF282E42),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(fontSize: 11, color: Color(0xFF777D8B)),
               ),
-            ),
-          ],
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF282E42),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

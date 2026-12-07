@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'screens/main_navigation_screen.dart';
+import 'screens/fixed_budget_setup_screen.dart';
+import 'widgets/mobile_portrait_frame.dart';
 
 /// Root widget configuring the theme and initial route for Spendable Money.
 class SpendableMoneyApp extends StatelessWidget {
@@ -21,7 +22,11 @@ class SpendableMoneyApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFF5F6FA),
         fontFamily: 'Roboto',
       ),
-      home: const MainNavigationScreen(),
+      builder: (context, child) {
+        if (child == null) return const SizedBox.shrink();
+        return MobilePortraitFrame(child: child);
+      },
+      home: const FixedBudgetSetupScreen(),
     );
   }
 }

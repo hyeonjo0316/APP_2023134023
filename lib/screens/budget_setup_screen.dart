@@ -212,7 +212,7 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
                     ),
                     const SizedBox(height: 9),
                     DropdownButtonFormField<int>(
-                      value: _resetDay,
+                      initialValue: _resetDay,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.calendar_month_outlined),
@@ -260,9 +260,7 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: const Color(0xFFD9E8DF),
-                          ),
+                          border: Border.all(color: const Color(0xFFD9E8DF)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

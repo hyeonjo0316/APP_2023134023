@@ -53,12 +53,24 @@ class TodayWasteCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Text(
-                formatWon(todayWastedMoney),
-                style: const TextStyle(
-                  color: Color(0xFFB86A1B),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 17,
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 0,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 130),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      formatWon(todayWastedMoney),
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Color(0xFFB86A1B),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 17,
+                      ),
+                    ),
+                  ),
                 ),
               ),
               if (onTap != null) ...[

@@ -59,19 +59,26 @@ class WasteCourtScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFFF5F6FA),
+        titleSpacing: 0,
         leading: IconButton(
           tooltip: '뒤로 가기',
           onPressed: () => Navigator.maybePop(context),
           icon: const Icon(Icons.chevron_left_rounded, size: 28),
         ),
         title: const Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.balance_rounded, color: Color(0xFF5267D8), size: 22),
             SizedBox(width: 6),
-            Text(
-              '낭비 지출 재판소',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '낭비 지출 재판소',
+                  maxLines: 1,
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                ),
+              ),
             ),
           ],
         ),
@@ -122,7 +129,7 @@ class WasteCourtScreen extends StatelessWidget {
                                 crossAxisCount: 2,
                                 mainAxisSpacing: 12,
                                 crossAxisSpacing: 12,
-                                childAspectRatio: 0.78,
+                                childAspectRatio: 0.72,
                               ),
                           itemBuilder: (context, index) => _WantedExpenseCard(
                             expense: wastedExpenses[index],
@@ -307,56 +314,64 @@ class _WantedExpenseCard extends StatelessWidget {
               ),
             ),
           ),
-          const Spacer(),
-          Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 68,
-                height: 68,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF3F4FC),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: const Icon(
-                  Icons.receipt_long_rounded,
-                  size: 34,
-                  color: Color(0xFF5267D8),
-                ),
-              ),
-              Positioned(
-                right: -12,
-                bottom: -2,
-                child: Transform.rotate(
-                  angle: -0.22,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: const Color(0xFFD64B50),
-                        width: 1.8,
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3F4FC),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: const Icon(
+                          Icons.receipt_long_rounded,
+                          size: 34,
+                          color: Color(0xFF5267D8),
+                        ),
                       ),
-                    ),
-                    child: const Text(
-                      '유죄!',
-                      style: TextStyle(
-                        color: Color(0xFFD64B50),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
+                      Positioned(
+                        right: -12,
+                        bottom: -2,
+                        child: Transform.rotate(
+                          angle: -0.22,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: const Color(0xFFD64B50),
+                                width: 1.8,
+                              ),
+                            ),
+                            child: const Text(
+                              '유죄!',
+                              style: TextStyle(
+                                color: Color(0xFFD64B50),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
-            ],
+            ),
           ),
-          const Spacer(),
           Text(
             '$title ${formatWon(expense.amount)}',
             maxLines: 1,

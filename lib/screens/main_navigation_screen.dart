@@ -1,23 +1,62 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../controllers/dashboard_controller.dart';
+import '../models/bank_notification.dart';
+import '../models/expense.dart';
+import '../services/bank_notification_service.dart';
+import '../utils/formatters.dart';
 import '../widgets/app_bottom_nav_bar.dart';
+import '../widgets/bank_expense_confirm_dialog.dart';
+import '../widgets/waste_trial_dialog.dart';
 import 'dashboard_screen.dart';
+import 'judge_review_screen.dart';
 import 'monthly_settlement_screen.dart';
 import 'reward_screen.dart';
 import 'settings_screen.dart';
+import 'waste_court_screen.dart';
 
 /// Root navigation shell hosting the four bottom tabs and shared controller.
 class MainNavigationScreen extends StatefulWidget {
-  /// Creates a [MainNavigationScreen].
-  const MainNavigationScreen({super.key});
+  /// Creates a [MainNavigationScreen] initialized with [initialFixedIncome]
+  /// and [initialFixedExpense].
+  const MainNavigationScreen({
+    super.key,
+    this.initialFixedIncome = 1000000,
+    this.initialFixedExpense = 300000,
+    this.bankNotificationService,
+  });
+
+  /// Initial monthly fixed income in won.
+  final int initialFixedIncome;
+
+  /// Initial monthly fixed expense in won.
+  final int initialFixedExpense;
+
+  /// Optional injected service for listening to bank notifications.
+  final BankNotificationService? bankNotificationService;
 
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
-class _MainNavigationScreenState extends State<MainNavigationScreen> {
-  final DashboardController _controller = DashboardController();
+class _MainNavigationScreenState extends State<MainNavigationScreen>
+    with WidgetsBindingObserver {
+  late final DashboardController _controller = DashboardController(
+    totalBudget: widget.initialFixedIncome,
+    savingsGoal: widget.initialFixedExpense,
+  );
+  late final BankNotificationService _bankNotificationService =
+      widget.bankNotificationService ?? BankNotificationService();
+  late final bool _ownsNotificationService =
+      widget.bankNotificationService == null;
+
+  final List<ParsedBankExpense> _pendingBankExpenses = [];
+  StreamSubscription<ParsedBankExpense>? _bankSubscription;
+  bool _isHandlingBankQueue = false;
+
   final GlobalKey<NavigatorState> _homeNavigatorKey =
       GlobalKey<NavigatorState>();
   final GlobalKey<NavigatorState> _statsNavigatorKey =
@@ -50,9 +89,127 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _bankSubscription = _bankNotificationService.expenseStream.listen(
+      _enqueueBankExpense,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_bankNotificationService.start());
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_bankNotificationService.drainPendingExpenses());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_bankSubscription?.cancel());
+    if (_ownsNotificationService) {
+      unawaited(_bankNotificationService.dispose());
+    }
     _controller.dispose();
     super.dispose();
+  }
+
+  void _enqueueBankExpense(ParsedBankExpense expense) {
+    if (!mounted) return;
+    _pendingBankExpenses.add(expense);
+    if (!_isHandlingBankQueue) {
+      unawaited(_processPendingBankExpenses());
+    }
+  }
+
+  Future<void> _processPendingBankExpenses() async {
+    _isHandlingBankQueue = true;
+    try {
+      while (mounted && _pendingBankExpenses.isNotEmpty) {
+        final next = _pendingBankExpenses.removeAt(0);
+        final confirmation = await showDialog<BankExpenseConfirmation>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => BankExpenseConfirmDialog(expense: next),
+        );
+
+        if (!mounted || confirmation == null) continue;
+
+        var pleaMemo = '';
+        if (confirmation.type == ExpenseType.wasted) {
+          unawaited(HapticFeedback.heavyImpact());
+
+          final plea = await showDialog<String>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => const WasteTrialDialog(),
+          );
+          if (!mounted) return;
+          if (plea == null || plea.trim().isEmpty) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(
+                  content: Text('낭비 지출은 한 줄 변명을 작성해야 저장할 수 있습니다.'),
+                ),
+              );
+            continue;
+          }
+          pleaMemo = plea.trim();
+        }
+
+        _controller.addExpense(
+          amount: next.amount,
+          memo: confirmation.memo,
+          type: confirmation.type,
+          pleaMemo: pleaMemo,
+        );
+
+        final totalWastedCount = _controller.wastedExpenses.length;
+        if (confirmation.type == ExpenseType.wasted &&
+            totalWastedCount > 0 &&
+            totalWastedCount % 5 == 0) {
+          final reviewBatch = _controller.wastedExpenses
+              .take(5)
+              .toList()
+              .reversed
+              .toList();
+          final enterCourt = await Navigator.of(context, rootNavigator: true)
+              .push<bool>(
+                MaterialPageRoute<bool>(
+                  builder: (_) => JudgeReviewScreen(
+                    wastedExpenses: reviewBatch,
+                    totalWastedCount: totalWastedCount,
+                  ),
+                ),
+              );
+          if (!mounted) return;
+          if (enterCourt == true) {
+            setState(() => _currentIndex = 0);
+            _homeNavigatorKey.currentState?.push(
+              MaterialPageRoute<void>(
+                builder: (_) => WasteCourtScreen(controller: _controller),
+              ),
+            );
+          }
+          continue;
+        }
+
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('은행 알림 지출(${formatWon(next.amount)})을 등록했습니다.'),
+            ),
+          );
+      }
+    } finally {
+      _isHandlingBankQueue = false;
+    }
   }
 
   NavigatorState? get _activeNestedNavigator {
@@ -104,7 +261,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               ),
             ),
             RewardScreen(controller: _controller),
-            SettingsScreen(controller: _controller),
+            SettingsScreen(
+              controller: _controller,
+              bankNotificationService: _bankNotificationService,
+            ),
           ],
         ),
         bottomNavigationBar: AppBottomNavBar(

@@ -145,10 +145,12 @@ class _SirenIntroView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isStartingTrial = phase == _CourtFlowPhase.startingTrial;
+    final isCompact = MediaQuery.sizeOf(context).height < 720;
+    final sirenSize = isCompact ? 172.0 : 220.0;
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -168,13 +170,13 @@ class _SirenIntroView extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 28),
+            SizedBox(height: isCompact ? 20 : 28),
             ScaleTransition(
               scale: pulseAnimation,
               child: Container(
-                width: 220,
-                height: 220,
-                padding: const EdgeInsets.all(20),
+                width: sirenSize,
+                height: sirenSize,
+                padding: EdgeInsets.all(isCompact ? 16 : 20),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
@@ -192,7 +194,7 @@ class _SirenIntroView extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 36),
+            SizedBox(height: isCompact ? 24 : 36),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 280),
               child: isStartingTrial
@@ -277,9 +279,15 @@ class _JudgeReviewBody extends StatelessWidget {
     final plea = expense.pleaMemo.isEmpty
         ? '한 줄 변명이 작성되지 않았습니다.'
         : expense.pleaMemo;
+    final isCompact = MediaQuery.sizeOf(context).height < 720;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        isCompact ? 12 : 18,
+        20,
+        isCompact ? 16 : 22,
+      ),
       child: Column(
         children: [
           Container(
@@ -297,21 +305,27 @@ class _JudgeReviewBody extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          const Text(
-            '판사님의 낭비 점검',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              color: Color(0xFF282E42),
+          SizedBox(height: isCompact ? 6 : 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '판사님의 낭비 점검',
+              style: TextStyle(
+                fontSize: isCompact ? 21 : 24,
+                fontWeight: FontWeight.w900,
+                color: const Color(0xFF282E42),
+              ),
             ),
           ),
-          const SizedBox(height: 20),
-          const _JudgeCharacterAvatar(),
-          const SizedBox(height: 16),
+          SizedBox(height: isCompact ? 12 : 20),
+          _JudgeCharacterAvatar(size: isCompact ? 86 : 112),
+          SizedBox(height: isCompact ? 12 : 16),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: isCompact ? 10 : 14,
+            ),
             decoration: BoxDecoration(
               color: const Color(0xFFEDEFFE),
               borderRadius: BorderRadius.circular(18),
@@ -319,15 +333,15 @@ class _JudgeReviewBody extends StatelessWidget {
             child: Text(
               judgeLine,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 14,
-                height: 1.45,
+              style: TextStyle(
+                fontSize: isCompact ? 13 : 14,
+                height: 1.4,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF3A4374),
+                color: const Color(0xFF3A4374),
               ),
             ),
           ),
-          const SizedBox(height: 18),
+          SizedBox(height: isCompact ? 12 : 18),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -346,106 +360,122 @@ class _JudgeReviewBody extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 18),
+          SizedBox(height: isCompact ? 12 : 18),
           Expanded(
-            child: Center(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 240),
-                child: Container(
-                  key: ValueKey<int>(currentIndex),
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(22),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFE4E7F4)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF5267D8).withValues(alpha: 0.08),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF5267D8),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              '심문 ${currentIndex + 1} / ${expenses.length}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: Center(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 240),
+                        child: Container(
+                          key: ValueKey<int>(currentIndex),
+                          width: double.infinity,
+                          padding: EdgeInsets.all(isCompact ? 16 : 22),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: const Color(0xFFE4E7F4)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF5267D8)
+                                    .withValues(alpha: 0.08),
+                                blurRadius: 18,
+                                offset: const Offset(0, 8),
                               ),
-                            ),
+                            ],
                           ),
-                          const Spacer(),
-                          Text(
-                            formatTime(expense.spentAt),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF858B98),
-                            ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF5267D8),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      '심문 ${currentIndex + 1} / ${expenses.length}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    formatTime(expense.spentAt),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFF858B98),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: isCompact ? 12 : 18),
+                              Text(
+                                title,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF282E42),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  '-${formatWon(expense.amount)}',
+                                  style: TextStyle(
+                                    fontSize: isCompact ? 24 : 28,
+                                    fontWeight: FontWeight.w900,
+                                    color: const Color(0xFFD64B50),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(height: isCompact ? 10 : 16),
+                              Container(
+                                width: double.infinity,
+                                padding: EdgeInsets.all(isCompact ? 12 : 14),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF5F6FA),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Text(
+                                  '변명: "$plea"',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF4F566B),
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF282E42),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '-${formatWon(expense.amount)}',
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFFD64B50),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF5F6FA),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(
-                          '변명: "$plea"',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF4F566B),
-                            height: 1.45,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: isCompact ? 12 : 16),
           SizedBox(
             width: double.infinity,
-            height: 54,
+            height: isCompact ? 48 : 54,
             child: FilledButton(
               onPressed: onNext,
               style: FilledButton.styleFrom(
@@ -474,16 +504,20 @@ class _JudgeReviewBody extends StatelessWidget {
 }
 
 class _JudgeCharacterAvatar extends StatelessWidget {
-  const _JudgeCharacterAvatar();
+  const _JudgeCharacterAvatar({this.size = 112});
+
+  final double size;
 
   @override
   Widget build(BuildContext context) {
+    final badgeSize = (size * 0.32).roundToDouble();
+
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Container(
-          width: 112,
-          height: 112,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             color: const Color(0xFFEDEFFE),
             shape: BoxShape.circle,
@@ -497,17 +531,17 @@ class _JudgeCharacterAvatar extends StatelessWidget {
           right: -2,
           bottom: -2,
           child: Container(
-            width: 36,
-            height: 36,
+            width: badgeSize,
+            height: badgeSize,
             decoration: BoxDecoration(
               color: const Color(0xFFD64B50),
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white, width: 2.5),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.gavel_rounded,
               color: Colors.white,
-              size: 18,
+              size: badgeSize * 0.52,
             ),
           ),
         ),

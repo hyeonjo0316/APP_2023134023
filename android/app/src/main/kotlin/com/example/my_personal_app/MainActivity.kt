@@ -100,6 +100,12 @@ class MainActivity : FlutterActivity() {
                     )
                 }
 
+                "syncWastedCount" -> {
+                    val count = (call.arguments as? Number)?.toInt() ?: 0
+                    BankNotificationBridge.setBaseWastedCount(applicationContext, count)
+                    result.success(true)
+                }
+
                 else -> result.notImplemented()
             }
         }

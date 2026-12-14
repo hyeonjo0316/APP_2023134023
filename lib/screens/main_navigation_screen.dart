@@ -22,14 +22,18 @@ import 'waste_court_screen.dart';
 /// Root navigation shell hosting the four bottom tabs and shared controller.
 class MainNavigationScreen extends StatefulWidget {
   /// Creates a [MainNavigationScreen] initialized with [initialFixedIncome],
-  /// [initialFixedExpense], and optional persisted [initialExpenses].
+  /// [initialFixedExpense], [initialResetDay], and optional persisted
+  /// [initialExpenses].
   const MainNavigationScreen({
     super.key,
-    this.initialFixedIncome = 1000000,
-    this.initialFixedExpense = 300000,
+    this.initialFixedIncome = LocalStorageService.defaultTotalBudget,
+    this.initialFixedExpense = LocalStorageService.defaultSavingsGoal,
+    this.initialResetDay = LocalStorageService.defaultResetDay,
+    this.initialLastResetCycleStart,
     this.initialExpenses = const [],
     this.storageService,
     this.bankNotificationService,
+    this.nowProvider,
   });
 
   /// Initial monthly fixed income in won.
@@ -37,6 +41,12 @@ class MainNavigationScreen extends StatefulWidget {
 
   /// Initial monthly fixed expense in won.
   final int initialFixedExpense;
+
+  /// Monthly reset day (`1..31`) for clearing expenses.
+  final int initialResetDay;
+
+  /// Last recorded cycle start date restored from local storage.
+  final DateTime? initialLastResetCycleStart;
 
   /// Initial expense records restored from local storage.
   final List<Expense> initialExpenses;
@@ -47,6 +57,9 @@ class MainNavigationScreen extends StatefulWidget {
   /// Optional injected service for listening to bank notifications.
   final BankNotificationService? bankNotificationService;
 
+  /// Optional clock provider for testing date transitions.
+  final DateTime Function()? nowProvider;
+
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
@@ -56,8 +69,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
   late final DashboardController _controller = DashboardController(
     totalBudget: widget.initialFixedIncome,
     savingsGoal: widget.initialFixedExpense,
+    resetDay: widget.initialResetDay,
+    lastResetCycleStart: widget.initialLastResetCycleStart,
     initialExpenses: widget.initialExpenses,
     storageService: widget.storageService,
+    nowProvider: widget.nowProvider,
   );
   late final BankNotificationService _bankNotificationService =
       widget.bankNotificationService ?? BankNotificationService();
@@ -67,6 +83,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
   final List<ParsedBankExpense> _pendingBankExpenses = [];
   StreamSubscription<ParsedBankExpense>? _bankSubscription;
   bool _isHandlingBankQueue = false;
+  bool _isOpeningJudgeReview = false;
+  int _lastSyncedWastedCount = -1;
 
   final GlobalKey<NavigatorState> _homeNavigatorKey =
       GlobalKey<NavigatorState>();
@@ -102,13 +120,34 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
   @override
   void initState() {
     super.initState();
+    final didResetOnLaunch = _controller.checkMonthlyReset(notify: false);
+    _controller.addListener(_syncNativeWastedCount);
     WidgetsBinding.instance.addObserver(this);
     _bankSubscription = _bankNotificationService.expenseStream.listen(
       _enqueueBankExpense,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (didResetOnLaunch && mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                '매월 ${_controller.resetDay}일 정기 초기화가 적용되어 새 달 예산을 시작합니다.',
+              ),
+            ),
+          );
+      }
+      _syncNativeWastedCount();
       unawaited(_initializeBankNotifications());
     });
+  }
+
+  void _syncNativeWastedCount() {
+    final wastedCount = _controller.wastedExpenses.length;
+    if (wastedCount == _lastSyncedWastedCount) return;
+    _lastSyncedWastedCount = wastedCount;
+    unawaited(_bankNotificationService.syncWastedCount(wastedCount));
   }
 
   Future<void> _initializeBankNotifications() async {
@@ -119,7 +158,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
   Future<void> _syncNativeConfirmedExpenses() async {
     final imported = await _bankNotificationService.drainConfirmedExpenses();
     if (!mounted || imported.isEmpty) return;
+
+    final beforeWastedCount = _controller.wastedExpenses.length;
     _controller.addExpenses(imported);
+    final afterWastedCount = _controller.wastedExpenses.length;
+
+    if (afterWastedCount > beforeWastedCount &&
+        (beforeWastedCount ~/ 5) < (afterWastedCount ~/ 5)) {
+      await _openJudgeReviewAndCourt(afterWastedCount);
+      return;
+    }
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -129,9 +178,53 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
       );
   }
 
+  Future<void> _openJudgeReviewAndCourt(int totalWastedCount) async {
+    if (_isOpeningJudgeReview || totalWastedCount <= 0) return;
+    _isOpeningJudgeReview = true;
+    try {
+      final reviewBatch = _controller.wastedExpenses
+          .take(5)
+          .toList()
+          .reversed
+          .toList();
+      final enterCourt = await Navigator.of(context, rootNavigator: true)
+          .push<bool>(
+            MaterialPageRoute<bool>(
+              builder: (_) => JudgeReviewScreen(
+                wastedExpenses: reviewBatch,
+                totalWastedCount: totalWastedCount,
+              ),
+            ),
+          );
+      if (!mounted) return;
+      if (enterCourt == true) {
+        setState(() => _currentIndex = 0);
+        _homeNavigatorKey.currentState?.push(
+          MaterialPageRoute<void>(
+            builder: (_) => WasteCourtScreen(controller: _controller),
+          ),
+        );
+      }
+    } finally {
+      _isOpeningJudgeReview = false;
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      final didReset = _controller.checkMonthlyReset();
+      if (didReset && mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                '매월 ${_controller.resetDay}일 정기 초기화가 적용되어 새 달 예산을 시작합니다.',
+              ),
+            ),
+          );
+      }
       unawaited(_bankNotificationService.drainPendingExpenses());
       unawaited(_syncNativeConfirmedExpenses());
     }
@@ -139,6 +232,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
 
   @override
   void dispose() {
+    _controller.removeListener(_syncNativeWastedCount);
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_bankSubscription?.cancel());
     if (_ownsNotificationService) {
@@ -203,29 +297,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
         if (confirmation.type == ExpenseType.wasted &&
             totalWastedCount > 0 &&
             totalWastedCount % 5 == 0) {
-          final reviewBatch = _controller.wastedExpenses
-              .take(5)
-              .toList()
-              .reversed
-              .toList();
-          final enterCourt = await Navigator.of(context, rootNavigator: true)
-              .push<bool>(
-                MaterialPageRoute<bool>(
-                  builder: (_) => JudgeReviewScreen(
-                    wastedExpenses: reviewBatch,
-                    totalWastedCount: totalWastedCount,
-                  ),
-                ),
-              );
+          await _openJudgeReviewAndCourt(totalWastedCount);
           if (!mounted) return;
-          if (enterCourt == true) {
-            setState(() => _currentIndex = 0);
-            _homeNavigatorKey.currentState?.push(
-              MaterialPageRoute<void>(
-                builder: (_) => WasteCourtScreen(controller: _controller),
-              ),
-            );
-          }
           continue;
         }
 

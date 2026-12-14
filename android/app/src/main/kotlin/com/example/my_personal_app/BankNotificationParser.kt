@@ -93,7 +93,7 @@ object BankNotificationParser {
         """(출금|결제(?:\s*완료)?|승인(?:\s*완료|\s*금액)?|사용|일시불|할부)""",
     )
     private val SMS_FINANCE_INDICATOR_PATTERN = Regex(
-        """(\[[^\]]*(?:카드|은행|뱅크|페이|금융|증권|신협|새마을|우체국|수협|농협|저축|Web발신|web발신)[^\]]*\]|국민카드|KB\s*국민|신한카드|삼성카드|현대카드|롯데카드|우리카드|하나카드|농협카드|BC카드|비씨카드|씨티카드|카카오뱅크|토스뱅크|케이뱅크|카카오페이|네이버페이|체크카드|신용카드|법인카드|승인번호|일시불|할부)""",
+        """(\[[^\]]*(?:카드|은행|뱅크|페이|금융|증권|신협|새마을|우체국|수협|농협|저축|Web발신|web발신)[^\]]*\]|\[[^\]]*(?:국민|KB|신한|삼성|현대|롯데|우리|하나|농협|NH|기업|IBK|비씨|BC|씨티|SC|케이|카카오|토스|네이버|수협|신협|새마을|우체국|전북|광주|대구|부산|경남|제주)[^\]]*(?:체크|신용|법인|승인|결제)[^\]]*\]|국민카드|KB\s*국민|신한카드|삼성카드|현대카드|롯데카드|우리카드|하나카드|농협카드|BC카드|비씨카드|씨티카드|카카오뱅크|토스뱅크|케이뱅크|카카오페이|네이버페이|체크카드|신용카드|법인카드|승인번호|일시불|할부)""",
     )
     private val KAKAO_OFFICIAL_CHANNEL_TITLE_PATTERN = Regex(
         """(카카오페이|카카오뱅크|토스|네이버페이|페이코|카드|은행|뱅크|알림톡)""",
@@ -113,6 +113,7 @@ object BankNotificationParser {
     private val BOILERPLATE_PATTERN = Regex(
         """(Web\s*발신|web\s*발신|입출금\s*알림|출금|결제|승인|사용|지출|완료|금액|안내|알림|일시불|할부|체크\s*카드|체크|신용\s*카드|신용|법인\s*카드|님께|에서|원)""",
     )
+    private val EMPTY_PARENS_PATTERN = Regex("""\(\s*\)""")
     private val SYMBOL_CLEAN_PATTERN = Regex("""[*·•|/,:]+""")
     private val WHITESPACE_PATTERN = Regex("""\s+""")
 
@@ -130,6 +131,7 @@ object BankNotificationParser {
         }
         return SMS_PACKAGES.contains(packageName) ||
             packageName.contains(".mms") ||
+            packageName.contains(".message") ||
             packageName.contains("messaging") ||
             packageName.endsWith(".sms")
     }
@@ -252,6 +254,7 @@ object BankNotificationParser {
         }
 
         return cleaned
+            .replace(EMPTY_PARENS_PATTERN, " ")
             .replace(SYMBOL_CLEAN_PATTERN, " ")
             .replace(WHITESPACE_PATTERN, " ")
             .trim()

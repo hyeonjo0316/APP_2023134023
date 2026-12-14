@@ -4,7 +4,8 @@ description: >-
   Apply official Effective Dart guidelines (Style, Documentation, Usage, Design)
   whenever writing, editing, or refactoring Dart or Flutter code. Use this skill
   during Dart vibe coding to enforce idiomatic naming, clean API design, proper
-  doc comments, and verification with `dart format` and `dart analyze`.
+  doc comments, and verification with `dart format`, `flutter analyze`, and
+  `flutter test`.
 ---
 
 # Effective Dart Vibe-Coding Skill
@@ -24,10 +25,11 @@ Follow this workflow whenever creating, modifying, or reviewing Dart/Flutter cod
    - For edge cases in naming, constructor patterns, generics, error handling, or API design, read [effective-dart-checklist.md](./references/effective-dart-checklist.md).
 
 3. **Verify Before Finishing**
-   After editing Dart files, run formatting and static analysis checks on the modified targets (or the project):
+   After editing Dart files, run formatting, static analysis, and test checks on the modified targets (or the project):
    ```powershell
    dart format --output=none --set-exit-if-changed lib test
-   dart analyze
+   flutter analyze
+   flutter test
    ```
    - If `dart format` reports diffs, run `dart format lib test` (or the edited file paths).
-   - Fix all `dart analyze` errors and warnings (and any project lints from `analysis_options.yaml`) before concluding.
+   - Fix all `flutter analyze` errors and warnings (and any project lints from `analysis_options.yaml`) and ensure `flutter test` passes before concluding.

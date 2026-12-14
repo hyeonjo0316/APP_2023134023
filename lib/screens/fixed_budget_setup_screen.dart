@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/expense.dart';
-import '../services/local_storage_service.dart';
 import '../utils/formatters.dart';
 import 'main_navigation_screen.dart';
 
@@ -18,9 +17,10 @@ class FixedBudgetSetupScreen extends StatefulWidget {
     super.key,
     this.initialFixedIncome,
     this.initialFixedExpense,
+    this.initialResetDay = 1,
     this.initialExpenses = const [],
     this.isInitialSetup = true,
-    this.storageService,
+    this.onInitialSetupCompleted,
     this.onSubmitted,
   });
 
@@ -30,14 +30,19 @@ class FixedBudgetSetupScreen extends StatefulWidget {
   /// Optional pre-filled fixed expense amount in won.
   final int? initialFixedExpense;
 
+  /// Optional pre-filled monthly reset day (`1..31`).
+  final int initialResetDay;
+
   /// Previously stored expenses forwarded to [MainNavigationScreen].
   final List<Expense> initialExpenses;
 
   /// Whether this screen is shown as the app launch entry page.
   final bool isInitialSetup;
 
-  /// Optional persistence service used to save initial budget setup.
-  final LocalStorageService? storageService;
+  /// Optional async handler called before navigating to [MainNavigationScreen]
+  /// when initial setup completes.
+  final Future<void> Function(int fixedIncome, int fixedExpense, int resetDay)?
+  onInitialSetupCompleted;
 
   /// Optional callback invoked with the validated fixed income and expense.
   final void Function(int fixedIncome, int fixedExpense)? onSubmitted;
@@ -50,6 +55,7 @@ class _FixedBudgetSetupScreenState extends State<FixedBudgetSetupScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _incomeController;
   late final TextEditingController _expenseController;
+  late int _resetDay;
 
   @override
   void initState() {
@@ -60,6 +66,7 @@ class _FixedBudgetSetupScreenState extends State<FixedBudgetSetupScreen> {
     _expenseController = TextEditingController(
       text: widget.initialFixedExpense?.toString() ?? '',
     );
+    _resetDay = widget.initialResetDay.clamp(1, 31);
   }
 
   @override
@@ -117,13 +124,11 @@ class _FixedBudgetSetupScreenState extends State<FixedBudgetSetupScreen> {
     }
 
     if (widget.isInitialSetup) {
-      final storage = widget.storageService;
-      if (storage != null) {
-        await storage.saveBudget(
-          totalBudget: fixedIncome,
-          savingsGoal: fixedExpense,
-        );
+      final onCompleted = widget.onInitialSetupCompleted;
+      if (onCompleted != null) {
+        await onCompleted(fixedIncome, fixedExpense, _resetDay);
         if (!mounted) return;
+        return;
       }
 
       Navigator.of(context).pushReplacement(
@@ -131,16 +136,19 @@ class _FixedBudgetSetupScreenState extends State<FixedBudgetSetupScreen> {
           builder: (_) => MainNavigationScreen(
             initialFixedIncome: fixedIncome,
             initialFixedExpense: fixedExpense,
+            initialResetDay: _resetDay,
             initialExpenses: widget.initialExpenses,
-            storageService: storage,
           ),
         ),
       );
       return;
     }
 
-    Navigator.of(context)
-        .pop((fixedIncome: fixedIncome, fixedExpense: fixedExpense));
+    Navigator.of(context).pop((
+      fixedIncome: fixedIncome,
+      fixedExpense: fixedExpense,
+      resetDay: _resetDay,
+    ));
   }
 
   @override
@@ -208,6 +216,14 @@ class _FixedBudgetSetupScreenState extends State<FixedBudgetSetupScreen> {
                       validator: _validateFixedExpense,
                       onChanged: (_) => setState(() {}),
                       onFieldSubmitted: (_) => _handleSubmit(),
+                    ),
+                    const SizedBox(height: 14),
+                    _ResetDayCard(
+                      resetDay: _resetDay,
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _resetDay = value);
+                      },
                     ),
                     const SizedBox(height: 18),
                     _SpendablePreviewCard(
@@ -496,6 +512,97 @@ class _SpendablePreviewCard extends StatelessWidget {
               style: const TextStyle(fontSize: 12, color: Color(0xFF7D8394)),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ResetDayCard extends StatelessWidget {
+  const _ResetDayCard({required this.resetDay, required this.onChanged});
+
+  final int resetDay;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: const Color(0xFF5267D8)
+                    .withValues(alpha: 0.12),
+                child: const Icon(
+                  Icons.event_repeat_rounded,
+                  color: Color(0xFF5267D8),
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '매월 자동 초기화일',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF282E42),
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      '매달 지정한 날짜에 쓸 수 있는 돈과 지출 내역을 초기화해요',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF7D8394)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<int>(
+            initialValue: resetDay,
+            isExpanded: true,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.calendar_month_outlined),
+              filled: true,
+              fillColor: const Color(0xFFF5F6FA),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
+            ),
+            items: List.generate(
+              31,
+              (index) => DropdownMenuItem<int>(
+                value: index + 1,
+                child: Text(
+                  '매월 ${index + 1}일',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF282E42),
+                  ),
+                ),
+              ),
+            ),
+            onChanged: onChanged,
+          ),
         ],
       ),
     );

@@ -43,6 +43,7 @@ class BankExpensePopupActivity : Activity() {
     private val pendingQueue = ArrayDeque<PopupItem>()
     private var currentItem: PopupItem? = null
     private var selectedType: String? = null
+    private var shouldLaunchWasteCourt: Boolean = false
 
     private lateinit var badgeView: TextView
     private lateinit var amountView: TextView
@@ -169,7 +170,7 @@ class BankExpensePopupActivity : Activity() {
             ""
         }
 
-        BankNotificationBridge.saveConfirmedExpense(
+        val totalWastedCount = BankNotificationBridge.saveConfirmedExpense(
             context = applicationContext,
             amount = item.amount,
             memo = finalMemo,
@@ -177,6 +178,13 @@ class BankExpensePopupActivity : Activity() {
             spentAtMillis = item.spentAt,
             pleaMemo = pleaMemo,
         )
+
+        if (chosenType == "wasted" &&
+            totalWastedCount > 0 &&
+            totalWastedCount % 5 == 0
+        ) {
+            shouldLaunchWasteCourt = true
+        }
 
         val wonText = BankNotificationPopupManager.formatWon(item.amount)
         val label = if (chosenType == "wasted") "낭비 지출" else "필수 지출"
@@ -196,6 +204,17 @@ class BankExpensePopupActivity : Activity() {
             return
         }
         currentItem = null
+        if (shouldLaunchWasteCourt) {
+            shouldLaunchWasteCourt = false
+            val launchIntent = Intent(this, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
+            }
+            startActivity(launchIntent)
+        }
         finish()
     }
 

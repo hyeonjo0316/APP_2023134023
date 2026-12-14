@@ -90,7 +90,7 @@ class BankNotificationParser {
   );
 
   static final RegExp _smsFinanceIndicatorPattern = RegExp(
-    r'(\[[^\]]*(?:카드|은행|뱅크|페이|금융|증권|신협|새마을|우체국|수협|농협|저축|Web발신|web발신)[^\]]*\]|국민카드|KB\s*국민|신한카드|삼성카드|현대카드|롯데카드|우리카드|하나카드|농협카드|BC카드|비씨카드|씨티카드|카카오뱅크|토스뱅크|케이뱅크|카카오페이|네이버페이|체크카드|신용카드|법인카드|승인번호|일시불|할부)',
+    r'(\[[^\]]*(?:카드|은행|뱅크|페이|금융|증권|신협|새마을|우체국|수협|농협|저축|Web발신|web발신)[^\]]*\]|\[[^\]]*(?:국민|KB|신한|삼성|현대|롯데|우리|하나|농협|NH|기업|IBK|비씨|BC|씨티|SC|케이|카카오|토스|네이버|수협|신협|새마을|우체국|전북|광주|대구|부산|경남|제주)[^\]]*(?:체크|신용|법인|승인|결제)[^\]]*\]|국민카드|KB\s*국민|신한카드|삼성카드|현대카드|롯데카드|우리카드|하나카드|농협카드|BC카드|비씨카드|씨티카드|카카오뱅크|토스뱅크|케이뱅크|카카오페이|네이버페이|체크카드|신용카드|법인카드|승인번호|일시불|할부)',
   );
 
   static final RegExp _kakaoOfficialChannelTitlePattern = RegExp(
@@ -135,6 +135,7 @@ class BankNotificationParser {
     }
     return _smsPackages.contains(packageName) ||
         packageName.contains('.mms') ||
+        packageName.contains('.message') ||
         packageName.contains('messaging') ||
         packageName.endsWith('.sms');
   }
@@ -253,6 +254,7 @@ class BankNotificationParser {
     }
 
     cleaned = cleaned
+        .replaceAll(RegExp(r'\(\s*\)'), ' ')
         .replaceAll(RegExp(r'[*·•|/,:]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();

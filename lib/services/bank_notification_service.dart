@@ -149,6 +149,20 @@ class BankNotificationService {
     }
   }
 
+  /// Syncs the current cycle's cumulative wasted expense [count] to Android
+  /// native storage so background popups can trigger the Waste Court every 5
+  /// wasted expenses.
+  Future<void> syncWastedCount(int count) async {
+    if (!isAndroidSupported) return;
+    try {
+      await _methodChannel.invokeMethod<void>('syncWastedCount', count);
+    } on MissingPluginException {
+      // Ignored in tests or environments without the Android host channel.
+    } on PlatformException {
+      // Ignored if host channel is temporarily unavailable.
+    }
+  }
+
   /// Fetches any expenses already confirmed via Android's native background
   /// popup or Heads-up Notification actions while Flutter was closed/paused.
   Future<List<Expense>> drainConfirmedExpenses() async {

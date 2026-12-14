@@ -4,7 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:my_personal_app/models/bank_notification.dart';
+import 'package:my_personal_app/models/expense.dart';
+import 'package:my_personal_app/screens/judge_review_screen.dart';
 import 'package:my_personal_app/screens/main_navigation_screen.dart';
+import 'package:my_personal_app/screens/waste_court_screen.dart';
 import 'package:my_personal_app/services/bank_notification_parser.dart';
 import 'package:my_personal_app/services/bank_notification_service.dart';
 import 'package:my_personal_app/widgets/bank_expense_confirm_dialog.dart';
@@ -177,6 +180,43 @@ void main() {
         expect(smsApprovalAmount!.amount, 25000);
         expect(smsNormalFriend, isNull);
         expect(smsAd, isNull);
+
+        final shinhanCheck = parser.parse(
+          BankNotificationEvent(
+            packageName: 'com.samsung.android.messaging',
+            appName: '메시지',
+            title: '1544-7000',
+            body: '[신한체크승인]김*찬(2063) 12/08 16:43 (금액) 6,000원 한국철도공사',
+            receivedAt: DateTime(2026, 12, 8, 16, 43),
+          ),
+        );
+        final samsungCorporate = parser.parse(
+          BankNotificationEvent(
+            packageName: 'com.samsung.android.messaging',
+            appName: '메시지',
+            title: '1588-8700',
+            body: '[삼성법인] 32,000원 결제 스타벅스',
+            receivedAt: DateTime(2026, 12, 8, 16, 45),
+          ),
+        );
+        final kbCredit = parser.parse(
+          BankNotificationEvent(
+            packageName: 'com.samsung.android.messaging',
+            appName: '메시지',
+            title: '1588-1688',
+            body: '[KB신용] 18,500원 승인 올리브영',
+            receivedAt: DateTime(2026, 12, 8, 16, 50),
+          ),
+        );
+
+        expect(shinhanCheck, isNotNull);
+        expect(shinhanCheck!.amount, 6000);
+        expect(shinhanCheck.memo, isNot(contains('()')));
+        expect(shinhanCheck.memo, contains('한국철도공사'));
+        expect(samsungCorporate, isNotNull);
+        expect(samsungCorporate!.amount, 32000);
+        expect(kbCredit, isNotNull);
+        expect(kbCredit!.amount, 18500);
       },
     );
 
@@ -271,6 +311,12 @@ void main() {
       await tester.tap(find.text('설정'));
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('은행 알림 수신 테스트'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('은행 알림 수신 테스트'));
       await tester.pumpAndSettle();
 
@@ -407,6 +453,108 @@ void main() {
       // 700,000 - (18,000 + 5,000) = 677,000원, today's waste = 18,000원 (if same day)
       expect(find.text('677,000원'), findsOneWidget);
       expect(find.text('백그라운드 팝업에서 저장한 지출 2건을 불러왔습니다.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'opens JudgeReviewScreen and WasteCourtScreen when background wasted expenses reach 5',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      const channel = MethodChannel(
+        'com.example.my_personal_app/bank_notifications',
+      );
+      final now = DateTime(2026, 12, 14, 17, 0);
+      var drained = false;
+      final syncedCounts = <int>[];
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'syncWastedCount') {
+              syncedCounts.add((call.arguments as num).toInt());
+              return true;
+            }
+            if (call.method == 'consumeConfirmedExpenses') {
+              if (drained) return const <Object?>[];
+              drained = true;
+              return <Map<String, Object>>[
+                {
+                  'amount': 7000,
+                  'memo': '카카오뱅크 · 편의점 야식',
+                  'type': 'wasted',
+                  'spentAt': now.millisecondsSinceEpoch,
+                  'pleaMemo': '밤에 너무 배고팠어요',
+                },
+              ];
+            }
+            if (call.method == 'isNotificationAccessEnabled' ||
+                call.method == 'isOverlayPermissionGranted' ||
+                call.method == 'isPostNotificationsGranted') {
+              return true;
+            }
+            return const <Object?>[];
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      final service = BankNotificationService();
+      addTearDown(service.dispose);
+
+      final existingFourWasted = List<Expense>.generate(
+        4,
+        (index) => Expense(
+          amount: 5000 + index * 1000,
+          memo: '기존 낭비 ${index + 1}',
+          type: ExpenseType.wasted,
+          spentAt: now.subtract(Duration(hours: index + 1)),
+          pleaMemo: '기존 변명 ${index + 1}',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MobilePortraitFrame(child: child!),
+          home: MainNavigationScreen(
+            initialFixedIncome: 1000000,
+            initialFixedExpense: 300000,
+            initialExpenses: existingFourWasted,
+            bankNotificationService: service,
+            nowProvider: () => now,
+          ),
+        ),
+      );
+
+      // Wait for startup frame + drainConfirmedExpenses() + JudgeReviewScreen intro timers.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(JudgeReviewScreen), findsOneWidget);
+      expect(find.text('낭비 지출 5건 누적 경고'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pump(const Duration(milliseconds: 1300));
+      await tester.pumpAndSettle();
+
+      expect(find.text('판사님의 낭비 점검'), findsOneWidget);
+      expect(syncedCounts, contains(5));
+
+      for (var step = 1; step < 5; step++) {
+        await tester.tap(find.text('다음 내역 ($step/5)'));
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.text('낭비 지출 재판소 입장하기 >'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WasteCourtScreen), findsOneWidget);
+      expect(find.text('낭비 지출 재판소'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

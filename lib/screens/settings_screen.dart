@@ -72,26 +72,46 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   Future<void> _openFixedBudgetSetup() async {
     final result = await Navigator.of(context)
-        .push<({int fixedIncome, int fixedExpense})>(
-          MaterialPageRoute<({int fixedIncome, int fixedExpense})>(
+        .push<({int fixedIncome, int fixedExpense, int resetDay})>(
+          MaterialPageRoute<
+            ({int fixedIncome, int fixedExpense, int resetDay})
+          >(
             builder: (_) => FixedBudgetSetupScreen(
               initialFixedIncome: widget.controller.totalBudget,
               initialFixedExpense: widget.controller.savingsGoal,
+              initialResetDay: widget.controller.resetDay,
               isInitialSetup: false,
             ),
           ),
         );
 
-    if (result == null) return;
+    if (!mounted || result == null) return;
     widget.controller.updateFixedBudget(
       fixedIncome: result.fixedIncome,
       fixedExpense: result.fixedExpense,
+      resetDay: result.resetDay,
     );
 
-    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('고정 수입과 고정 지출을 업데이트했습니다.')));
+      ..showSnackBar(
+        const SnackBar(content: Text('고정 수입·고정 지출과 초기화일을 업데이트했습니다.')),
+      );
+  }
+
+  Future<void> _openResetDayDialog() async {
+    final selectedDay = await showDialog<int>(
+      context: context,
+      builder: (_) => _ResetDayDialog(initialDay: widget.controller.resetDay),
+    );
+    if (!mounted || selectedDay == null) return;
+
+    widget.controller.updateResetDay(selectedDay);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('매월 자동 초기화일을 $selectedDay일로 변경했습니다.')),
+      );
   }
 
   Future<void> _openNotificationPermissionSettings() async {
@@ -310,6 +330,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                 ),
                 const SizedBox(height: 12),
                 _SettingsTileCard(
+                  icon: Icons.event_repeat_rounded,
+                  title: '매월 자동 초기화일',
+                  subtitle:
+                      '매월 ${widget.controller.resetDay}일마다 쓸 수 있는 돈과 지출 내역을 초기화합니다.',
+                  onTap: _openResetDayDialog,
+                ),
+                const SizedBox(height: 12),
+                _SettingsTileCard(
                   icon: Icons.notifications_active_outlined,
                   iconColor: _hasNotificationPermission
                       ? const Color(0xFF159B75)
@@ -371,6 +399,72 @@ class _SettingsScreenState extends State<SettingsScreen>
           },
         ),
       ),
+    );
+  }
+}
+
+class _ResetDayDialog extends StatefulWidget {
+  const _ResetDayDialog({required this.initialDay});
+
+  final int initialDay;
+
+  @override
+  State<_ResetDayDialog> createState() => _ResetDayDialogState();
+}
+
+class _ResetDayDialogState extends State<_ResetDayDialog> {
+  late int _selectedDay = widget.initialDay.clamp(1, 31);
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text(
+        '매월 자동 초기화일 설정',
+        style: TextStyle(fontWeight: FontWeight.w800),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '매달 선택한 날이 되면 고정 수입과 고정 지출 설정은 유지한 채 지출 내역을 비우고 쓸 수 있는 돈을 초기화합니다.',
+            style: TextStyle(fontSize: 12, color: Color(0xFF7D8394)),
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<int>(
+            initialValue: _selectedDay,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.calendar_month_outlined),
+            ),
+            items: List.generate(
+              31,
+              (index) => DropdownMenuItem<int>(
+                value: index + 1,
+                child: Text('매월 ${index + 1}일'),
+              ),
+            ),
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() => _selectedDay = value);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('취소'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _selectedDay),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF5267D8),
+          ),
+          child: const Text('저장'),
+        ),
+      ],
     );
   }
 }

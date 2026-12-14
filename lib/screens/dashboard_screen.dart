@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -87,8 +89,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     if (type == ExpenseType.wasted) {
       // 외부 패키지 없이 Flutter 기본 햅틱 기능을 사용합니다.
-      await HapticFeedback.heavyImpact();
-      if (!mounted) return false;
+      unawaited(HapticFeedback.heavyImpact());
 
       final result = await showDialog<String>(
         context: context,

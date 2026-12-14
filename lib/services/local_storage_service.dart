@@ -14,6 +14,8 @@ class StoredAppData {
     required this.hasBudgetSetup,
     required this.totalBudget,
     required this.savingsGoal,
+    required this.resetDay,
+    required this.lastResetCycleStart,
     required this.expenses,
   });
 
@@ -22,6 +24,8 @@ class StoredAppData {
     : hasBudgetSetup = false,
       totalBudget = LocalStorageService.defaultTotalBudget,
       savingsGoal = LocalStorageService.defaultSavingsGoal,
+      resetDay = LocalStorageService.defaultResetDay,
+      lastResetCycleStart = null,
       expenses = const [];
 
   /// Whether the user has already completed initial budget setup.
@@ -32,6 +36,12 @@ class StoredAppData {
 
   /// Persisted monthly fixed expense in Korean won.
   final int savingsGoal;
+
+  /// Day of the month (`1..31`) on which monthly expenses reset.
+  final int resetDay;
+
+  /// Start date of the active billing cycle for which expenses belong.
+  final DateTime? lastResetCycleStart;
 
   /// Persisted expense records ordered newest first.
   final List<Expense> expenses;
@@ -53,6 +63,9 @@ class LocalStorageService {
 
   /// Default monthly fixed expense when no saved budget exists.
   static const int defaultSavingsGoal = 300000;
+
+  /// Default monthly reset day (`1..31`) when none has been configured.
+  static const int defaultResetDay = 1;
 
   static const String _budgetKey = 'spendable_money_budget_v1';
   static const String _expensesKey = 'spendable_money_expenses_v1';
@@ -87,13 +100,20 @@ class LocalStorageService {
       hasBudgetSetup: budget.hasBudgetSetup,
       totalBudget: budget.totalBudget,
       savingsGoal: budget.savingsGoal,
+      resetDay: budget.resetDay,
+      lastResetCycleStart: budget.lastResetCycleStart,
       expenses: expenses,
     );
   }
 
-  ({bool hasBudgetSetup, int totalBudget, int savingsGoal}) _readBudget(
-    SharedPreferences prefs,
-  ) {
+  ({
+    bool hasBudgetSetup,
+    int totalBudget,
+    int savingsGoal,
+    int resetDay,
+    DateTime? lastResetCycleStart,
+  })
+  _readBudget(SharedPreferences prefs) {
     try {
       final rawJson = prefs.getString(_budgetKey);
       if (rawJson == null || rawJson.trim().isEmpty) {
@@ -101,6 +121,8 @@ class LocalStorageService {
           hasBudgetSetup: false,
           totalBudget: defaultTotalBudget,
           savingsGoal: defaultSavingsGoal,
+          resetDay: defaultResetDay,
+          lastResetCycleStart: null,
         );
       }
 
@@ -110,6 +132,8 @@ class LocalStorageService {
           hasBudgetSetup: false,
           totalBudget: defaultTotalBudget,
           savingsGoal: defaultSavingsGoal,
+          resetDay: defaultResetDay,
+          lastResetCycleStart: null,
         );
       }
 
@@ -118,12 +142,26 @@ class LocalStorageService {
       final income = rawIncome is num ? rawIncome.toInt() : null;
       final expense = rawExpense is num ? rawExpense.toInt() : null;
       final isConfigured = decoded['isConfigured'] == true;
+      final rawResetDay = decoded['resetDay'];
+      final parsedResetDay = rawResetDay is num ? rawResetDay.toInt() : null;
+      final resetDay =
+          (parsedResetDay != null &&
+              parsedResetDay >= 1 &&
+              parsedResetDay <= 31)
+          ? parsedResetDay
+          : defaultResetDay;
+      final rawCycleStart = decoded['lastResetCycleStart'];
+      final lastResetCycleStart = rawCycleStart is String
+          ? DateTime.tryParse(rawCycleStart)
+          : null;
 
       if (income == null || income <= 0 || expense == null || expense < 0) {
         return (
           hasBudgetSetup: false,
           totalBudget: defaultTotalBudget,
           savingsGoal: defaultSavingsGoal,
+          resetDay: defaultResetDay,
+          lastResetCycleStart: null,
         );
       }
 
@@ -131,6 +169,8 @@ class LocalStorageService {
         hasBudgetSetup: isConfigured,
         totalBudget: income,
         savingsGoal: expense,
+        resetDay: resetDay,
+        lastResetCycleStart: lastResetCycleStart,
       );
     } on Object catch (error) {
       debugPrint('Failed to decode saved budget: $error');
@@ -138,6 +178,8 @@ class LocalStorageService {
         hasBudgetSetup: false,
         totalBudget: defaultTotalBudget,
         savingsGoal: defaultSavingsGoal,
+        resetDay: defaultResetDay,
+        lastResetCycleStart: null,
       );
     }
   }
@@ -180,12 +222,16 @@ class LocalStorageService {
     return completer.future;
   }
 
-  /// Saves the monthly fixed income ([totalBudget]) and fixed expense
-  /// ([savingsGoal]) as JSON in [SharedPreferences].
+  /// Saves the monthly fixed income ([totalBudget]), fixed expense
+  /// ([savingsGoal]), [resetDay], and optional [lastResetCycleStart] as JSON
+  /// in [SharedPreferences].
   Future<bool> saveBudget({
     required int totalBudget,
     required int savingsGoal,
+    int resetDay = defaultResetDay,
+    DateTime? lastResetCycleStart,
   }) {
+    final normalizedResetDay = resetDay.clamp(1, 31);
     return _enqueueWrite(() async {
       final prefs = await _getPreferences();
       if (prefs == null) return false;
@@ -194,6 +240,8 @@ class LocalStorageService {
         'isConfigured': true,
         'totalBudget': totalBudget,
         'savingsGoal': savingsGoal,
+        'resetDay': normalizedResetDay,
+        'lastResetCycleStart': lastResetCycleStart?.toIso8601String(),
       });
       return prefs.setString(_budgetKey, payload);
     });

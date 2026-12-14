@@ -17,6 +17,7 @@ object BankNotificationBridge {
 
     private const val CONFIRMED_PREFS_NAME = "bank_confirmed_expenses"
     private const val KEY_CONFIRMED = "confirmed_events"
+    private const val KEY_BASE_WASTED_COUNT = "base_wasted_count"
     private const val MAX_QUEUE_SIZE = 100
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -65,6 +66,20 @@ object BankNotificationBridge {
         BankNotificationPopupManager.showExpensePopupOrNotification(context, parsed)
     }
 
+    fun setBaseWastedCount(context: Context, count: Int) {
+        synchronized(confirmedLock) {
+            val prefs = context.applicationContext.getSharedPreferences(
+                CONFIRMED_PREFS_NAME,
+                Context.MODE_PRIVATE,
+            )
+            prefs.edit().putInt(KEY_BASE_WASTED_COUNT, count.coerceAtLeast(0)).apply()
+        }
+    }
+
+    /**
+     * Saves a confirmed expense natively and returns the resulting cumulative
+     * wasted expense count (Flutter base count + pending native wasted items).
+     */
     fun saveConfirmedExpense(
         context: Context,
         amount: Int,
@@ -72,8 +87,8 @@ object BankNotificationBridge {
         type: String,
         spentAtMillis: Long,
         pleaMemo: String,
-    ) {
-        if (amount <= 0) return
+    ): Int {
+        if (amount <= 0) return 0
         val normalizedType = if (type == "wasted") "wasted" else "essential"
 
         synchronized(confirmedLock) {
@@ -99,6 +114,18 @@ object BankNotificationBridge {
 
             val trimmed = trimJsonArray(jsonArray)
             prefs.edit().putString(KEY_CONFIRMED, trimmed.toString()).commit()
+
+            if (normalizedType != "wasted") return 0
+
+            val baseWastedCount = prefs.getInt(KEY_BASE_WASTED_COUNT, 0).coerceAtLeast(0)
+            var pendingWastedCount = 0
+            for (i in 0 until trimmed.length()) {
+                val item = trimmed.optJSONObject(i) ?: continue
+                if (item.optString("type", "") == "wasted") {
+                    pendingWastedCount++
+                }
+            }
+            return baseWastedCount + pendingWastedCount
         }
     }
 
